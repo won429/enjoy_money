@@ -89,6 +89,12 @@
 
             <!-- ===== 납부현황 탭 ===== -->
             <div id="tab-dues" class="admin-tab-panel">
+                <!-- 모임비 일시중단 -->
+                <div class="mb-5">
+                    <h4 class="sec-label text-amber-400 mb-2"><i class="fa-solid fa-circle-pause mr-1" aria-hidden="true"></i>모임비 일시중단</h4>
+                    <div id="admin-dues-pause" class="bg-[#242426] border border-white/5 rounded-xl px-3.5 py-3.5"></div>
+                </div>
+
                 <!-- 월 선택 -->
                 <div class="flex items-center justify-between bg-[#2C2C2E] rounded-xl p-1 mb-5">
                     <button onclick="window.changeAdminMonth(-1)" class="w-9 h-9 rounded-lg text-gray-400 hover:text-white active:scale-90 transition-all flex items-center justify-center"><i class="fa-solid fa-chevron-left text-sm"></i></button>
@@ -108,6 +114,7 @@
                 <!-- 멤버별 납부 -->
                 <div class="mb-5">
                     <label class="sec-label text-gray-400 block mb-2">멤버별 납부 상태</label>
+                    <p id="admin-dues-pause-month" class="mb-2 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2.5 text-[11px] text-amber-200 leading-relaxed" hidden></p>
                     <div id="admin-member-list" class="space-y-2"></div>
                 </div>
 
@@ -587,6 +594,7 @@
             if (window._savedExpenseNet === null) window._savedExpenseNet = window.calculateExpenseNet(window.meetingData.expenses);
 
             window.adminDues.renderPeriod();
+            window.adminDuesPause.renderMonth();
             document.getElementById('admin-month-title').innerText = window.currentDuesMonth;
             document.getElementById('admin-total-balance').value = window.meetingData.totalBalance || 0;
             document.getElementById('admin-notice-input').value = window.meetingData.notice || '';
@@ -1257,6 +1265,8 @@
     </script>
 
     <script src="admin-dues.js?v=20261030-year1"></script>
+    <script src="meeting-pause.js?v=20261201-1"></script>
+    <script src="admin-pause.js?v=20261201-1"></script>
     <script src="admin-store.js?v=20261006"></script>
     <script src="admin-consultation.js?v=20261024-2"></script>
 
@@ -1286,6 +1296,13 @@
                 doc: (...parts) => doc(window.meetingDb, ...parts),
                 read: getDocFromServer,
                 transaction: callback => runTransaction(window.meetingDb, callback)
+            };
+            window.adminPauseDb = {
+                user: () => meetingAuth.currentUser && !meetingAuth.currentUser.isAnonymous ? meetingAuth.currentUser : null,
+                doc: (...parts) => doc(window.meetingDb, ...parts),
+                subscribe: (next, fail) => onSnapshot(doc(window.meetingDb, 'meeting_account', 'dues_pause'), { includeMetadataChanges: true }, next, fail),
+                transaction: callback => runTransaction(window.meetingDb, callback),
+                serverTimestamp
             };
             window.adminStoreDb = {
                 user: () => meetingAuth.currentUser && !meetingAuth.currentUser.isAnonymous ? meetingAuth.currentUser : null,
@@ -1321,6 +1338,7 @@
             const subscribeMeeting = () => {
                 window.adminDbReady = true;
                 setDbStatus('DB 연결됨', true);
+                window.adminDuesPause.start();
                 window.startAdminStore();
                 window.startAdminConsultation();
                 if (!meetingUnsub) meetingUnsub = onSnapshot(doc(window.meetingDb, ...window.MEETING_PATH), (docSnap) => {
@@ -1599,6 +1617,7 @@
                 else {
                     window.adminDbReady = false;
                     setDbStatus('DB 로그인', false);
+                    window.adminDuesPause.stop();
                     window.stopAdminStore();
                     window.stopAdminConsultation();
                     if (user && user.isAnonymous) signOut(meetingAuth).catch(() => {});
